@@ -3,7 +3,7 @@ import random
 from playwright.async_api import async_playwright
 
 # ==================== 配置区域 ====================
-SURVEY_URL = "https://v.wjx.cn/vm/hozL3eL.aspx#"  # 你的新问卷链接
+SURVEY_URL = "你的问卷地址"  # 你的新问卷链接
 TARGET_COUNT = 5  # 期望成功刷入的份数（测试时先设为 1）
 # =================================================
 
