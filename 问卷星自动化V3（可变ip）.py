@@ -5,7 +5,7 @@ import requests
 from playwright.async_api import async_playwright
 
 # ==================== 配置区域 ====================
-SURVEY_URL = "https://v.wjx.cn/vm/PX9zmvr.aspx"  # 问卷链接
+SURVEY_URL = "你的问卷网址"  # 问卷链接
 TARGET_COUNT = 2  # 期望成功刷入的份数（测试无误后再调大）
 
 # Clash Verge 代理配置（请根据你的 Clash Verge 界面设置核对以下四项）
