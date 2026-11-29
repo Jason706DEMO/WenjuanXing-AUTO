@@ -10,9 +10,79 @@
 | V2、V2.5 | Microsoft Edge 版 |
 | V3 | 另一个脚本版本，额外依赖 `requests` |
 
-## 运行前准备
+## 部署环境要求
 
-安装 Python 3 和 `playwright`，并准备所选脚本对应的浏览器。使用 V3 时还需安装 `requests`。运行前，请检查脚本中的问卷地址和配置是否与测试环境一致。
+### 1. 系统与硬件
+
+| 项目 | 建议配置 |
+| --- | --- |
+| 操作系统 | Windows 11 64 位；Windows 10 需确认浏览器及依赖仍受支持 |
+| CPU | 双核及以上 |
+| 内存 | 4 GB 起步，推荐 8 GB 及以上 |
+| 磁盘 | 建议预留 2 GB 可用空间 |
+| Python | 推荐 Python 3.11 或 3.12（64 位） |
+| 图形环境 | 可正常打开桌面浏览器 |
+| 网络 | 能访问 PyPI、浏览器下载站点及获授权的测试环境 |
+
+以上硬件和 Python 版本为部署建议，尚未进行最低配置基准测试。macOS 和 Linux 的兼容性尚未验证。当前脚本使用有界面浏览器模式，纯命令行服务器及移动端不属于已验证的部署环境。
+
+### 2. 浏览器与依赖
+
+| 版本 | 浏览器通道 | Python 第三方库 |
+| --- | --- | --- |
+| V1 | Chrome（chrome） | playwright |
+| V2 | Edge（msedge） | playwright |
+| V2.5 | Edge（msedge） | playwright |
+| V3 | Edge（msedge） | playwright、requests |
+
+请从 [Chrome 官网](https://www.google.com/chrome/) 或 [Edge 官网](https://www.microsoft.com/edge) 安装对应的桌面浏览器。Playwright 自带的 Chromium 与脚本指定的 Chrome / Edge 通道并不完全等价。
+
+`asyncio`、`random`、`os` 和 `urllib.parse` 属于 Python 标准库，无需单独安装。Git 为可选工具，GPU、Node.js 和数据库均非基础 Python 环境的必需组件。
+
+### 3. Python 环境准备（Windows）
+
+从 [Python 官网](https://www.python.org/downloads/) 下载 Python，安装时建议勾选 Add Python to PATH。
+
+在 PowerShell 中检查 Python：
+
+```powershell
+python --version
+python -m pip --version
+```
+
+建议在独立的虚拟环境中管理项目依赖。在项目目录下执行：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install playwright requests
+```
+
+其中 requests 仅为 V3 的额外依赖。仓库目前未提供锁定版本的 requirements.txt，因此上述命令安装的是当时可用的兼容版本，并非经过完整回归测试的固定版本组合。
+
+### 4. 环境自检
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -c "import playwright, requests; print('Dependencies OK')"
+```
+
+确认对应浏览器能够正常手动启动。V1 和 V2 在仓库中的文件名没有 .py 后缀，使用编辑器时可将本地副本保存为 UTF-8 编码的 Python 文件。
+
+### 5. 常见环境问题
+
+| 问题 | 排查建议 |
+| --- | --- |
+| python 无法识别 | 检查 Python 安装及 PATH，重新打开终端 |
+| No module named playwright / requests | 检查依赖是否安装在当前 Python 虚拟环境 |
+| 浏览器 executable 不存在 | 确认已安装对应的 Chrome 或 Edge |
+| 浏览器无法打开 | 检查桌面会话、浏览器安装及系统权限 |
+| pip 下载失败 | 检查网络连接及软件源可用性 |
+| 中文乱码 | 使用 UTF-8 编码保存源码 |
+
+### 6. 测试与数据规范
+
+仅在自己创建或明确获授权的测试问卷中验证功能。测试记录应与正式调查数据隔离，不得将自动生成的答卷作为真实受访者数据使用。遵守平台规则，不绕过访问限制或验证机制。请勿将账号凭据、API 密钥或真实受访者个人信息提交到公开仓库。
 
 ## 许可证
 
