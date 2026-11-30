@@ -1,0 +1,50 @@
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+config.local.*
+config.json
+config.yaml
+config.yml
+secrets.*
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Browser sessions and local profiles
+storage_state*.json
+cookies*.json
+browser_profile*/
+playwright/.auth/
+
+# Survey data and exports
+/data/
+/exports/
+/results/
+/output/
+*.csv
+*.xlsx
+*.xls
+*.sav
+*.sqlite
+*.sqlite3
+*.db
+*.jsonl
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
