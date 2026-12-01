@@ -28,21 +28,14 @@ from datetime import datetime
 from playwright.async_api import async_playwright
 
 # ==================== 配置区域 ====================
-SURVEY_URL = "https://v.wjx.cn/vm/wY9wtv0.aspx#"  # 你的问卷链接
+SURVEY_URL = ""  # 你的问卷链接
 
 # ---------- 第 1 题固定份数 ----------
 TARGET_YES = 230   # 选「是（请继续作答）」
 TARGET_NO = 50     # 选「否（感谢您的参与，问卷到此结束）」
 
-# 之前已经提交进问卷后台的份数（手工填的 / 早期测试填的），会从上面两个目标里扣掉，
-# 这样问卷后台的最终总数精确等于 TARGET_YES : TARGET_NO。
-# 后台已经清空、想从 0 开始算，就把两个数字都改成 0。
-# 当前已含：结构联调 1 是 / 1 否、--test 自测 1 是 / 1 否、试跑中断前 4 是 / 1 否 = 6 是 / 3 否
-# 于是本次只需再补 224 是 / 47 否，问卷后台总数正好落在 230 : 50。
-# 后台若已清空（或你在后台删掉了历史答卷），把这两个数字改成 0 即可从零算起。
 ALREADY_SUBMITTED = {"yes": 6, "no": 3}
 
-# 测试模式份数（--test 用，走独立进度文件，不影响正式配额）
 TEST_PLAN = {"yes": 1, "no": 1}
 
 # 第 1 题选项文字 -> 对应的 radio value（问卷星 div1 里的 q1_1 / q1_2）
