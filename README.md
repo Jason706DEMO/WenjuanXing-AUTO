@@ -16,11 +16,13 @@
 
 ## 脚本版本
 
-| 版本 | 说明 |
-| --- | --- |
-| V1 | Chrome 版 |
-| V2、V2.5 | Microsoft Edge 版 |
-| V3 | 另一个脚本版本，额外依赖 `requests` |
+| 版本 | 脚本文件 | 说明 |
+| --- | --- | --- |
+| V1 | [`wenjuanxing_auto_v1_chrome`](./wenjuanxing_auto_v1_chrome) | Chrome 版 |
+| V2 | [`wenjuanxing_auto_v2_edge`](./wenjuanxing_auto_v2_edge) | Microsoft Edge 版 |
+| V2.5 | [`wenjuanxing_auto_v2_5_edge.py`](./wenjuanxing_auto_v2_5_edge.py) | Microsoft Edge 版，支持外部简答题答案池 |
+| V2.7 | [`wenjuanxing_auto_v2_7_fixed_quota_edge.py`](./wenjuanxing_auto_v2_7_fixed_quota_edge.py) | Microsoft Edge 固定配额版 |
+| V3 | [`wenjuanxing_auto_v3_edge_rotating_proxy.py`](./wenjuanxing_auto_v3_edge_rotating_proxy.py) | Microsoft Edge 代理轮换版，额外依赖 `requests` |
 
 ## 部署环境要求
 
@@ -45,6 +47,7 @@
 | V1 | Chrome（chrome） | playwright |
 | V2 | Edge（msedge） | playwright |
 | V2.5 | Edge（msedge） | playwright |
+| V2.7 | Edge（msedge） | playwright |
 | V3 | Edge（msedge） | playwright、requests |
 
 请从 [Chrome 官网](https://www.google.com/chrome/) 或 [Edge 官网](https://www.microsoft.com/edge) 安装对应的桌面浏览器。Playwright 自带的 Chromium 与脚本指定的 Chrome / Edge 通道并不完全等价。
@@ -79,7 +82,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -c "import playwright, requests; print('Dependencies OK')"
 ```
 
-确认对应浏览器能够正常手动启动。V1 和 V2 在仓库中的文件名没有 .py 后缀，使用编辑器时可将本地副本保存为 UTF-8 编码的 Python 文件。
+确认对应浏览器能够正常手动启动。`wenjuanxing_auto_v1_chrome` 和 `wenjuanxing_auto_v2_edge` 保留了原文件没有 `.py` 后缀的形式；运行时可将路径直接传给 Python，使用编辑器时也可将本地副本保存为 UTF-8 编码的 Python 文件。
 
 ### 5. 常见环境问题
 

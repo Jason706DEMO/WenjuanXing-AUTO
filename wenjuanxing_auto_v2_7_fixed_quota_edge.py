@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-问卷星自动化 V2.5（Edge 版）· 固定份数 + 第 1 题定向配额
+问卷星自动化 V2.7（Edge 版）· 固定份数 + 第 1 题定向配额
 
 本版改动（相对原版）：
   1. 第 1 题（筛选题）按配额精确投放：选「是（请继续作答）」= 230 份，选「否（感谢您的参与，问卷到此结束）」= 50 份；
@@ -10,11 +10,11 @@
   5. 每份的答案依旧随机，简答题从答案池抽。
 
 用法：
-    python 问卷星自动化V2.5(edge版）.py                 # 正式跑：是 230 份 / 否 50 份
-    python 问卷星自动化V2.5(edge版）.py --test           # 测试跑：是 1 份 / 否 1 份（不占正式进度）
-    python 问卷星自动化V2.5(edge版）.py --yes 3 --no 2   # 本次只跑指定份数
-    python 问卷星自动化V2.5(edge版）.py --plan           # 只打印配额计划，不启动浏览器
-    python 问卷星自动化V2.5(edge版）.py --reset          # 清空正式进度后重跑
+    python wenjuanxing_auto_v2_7_fixed_quota_edge.py                 # 正式跑：是 230 份 / 否 50 份
+    python wenjuanxing_auto_v2_7_fixed_quota_edge.py --test          # 测试跑：是 1 份 / 否 1 份（不占正式进度）
+    python wenjuanxing_auto_v2_7_fixed_quota_edge.py --yes 3 --no 2  # 本次只跑指定份数
+    python wenjuanxing_auto_v2_7_fixed_quota_edge.py --plan          # 只打印配额计划，不启动浏览器
+    python wenjuanxing_auto_v2_7_fixed_quota_edge.py --reset         # 清空正式进度后重跑
 """
 import argparse
 import asyncio
@@ -466,7 +466,7 @@ def build_quota(args):
 
 
 async def main():
-    ap = argparse.ArgumentParser(description="问卷星自动化 V2.5（固定份数 + 第 1 题配额）")
+    ap = argparse.ArgumentParser(description="问卷星自动化 V2.7（固定份数 + 第 1 题配额）")
     ap.add_argument("--test", action="store_true", help="测试跑：是 1 份 / 否 1 份，用独立进度文件")
     ap.add_argument("--yes", type=int, default=None, help="本次只跑「是」多少份")
     ap.add_argument("--no", type=int, default=None, help="本次只跑「否」多少份")
