@@ -233,8 +233,10 @@ def get_feedback_pool():
 
     pool = []
     try:
-        if FEEDBACK_FILE and os.path.isfile(FEEDBACK_FILE):
-            with open(FEEDBACK_FILE, "r", encoding="utf-8-sig") as f:
+        candidates = [FEEDBACK_FILE, os.path.join(os.path.dirname(HERE), "assets", "简答题答案池.txt")]
+        target_file = next((p for p in candidates if p and os.path.isfile(p)), "")
+        if target_file:
+            with open(target_file, "r", encoding="utf-8-sig") as f:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith("#"):

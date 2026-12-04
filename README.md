@@ -1,6 +1,6 @@
 # WenjuanXing-AUTO
 
-一个用 Python 和 Playwright 编写的问卷星浏览器自动化项目，包含 Chrome 和 Microsoft Edge 的脚本。可用于在自己创建或获授权的测试问卷上验证填写流程。
+一个用 Python 和 Playwright 编写的问卷星浏览器自动化项目，支持 Windows 与 macOS（Chrome / Microsoft Edge / Chromium）。可用于在自己创建或获授权的测试问卷上验证填写流程。
 
 ## ⚠️ 免责声明（Disclaimer）
 
@@ -14,91 +14,89 @@
 
 本声明不影响 MIT 许可证授予的权利，也不排除依法不得免除的法律责任。
 
-## 脚本版本
+## 目录结构
 
-| 版本 | 脚本文件 | 说明 |
-| --- | --- | --- |
-| V1 | [`wenjuanxing_auto_v1_chrome`](./wenjuanxing_auto_v1_chrome) | Chrome 版 |
-| V2 | [`wenjuanxing_auto_v2_edge`](./wenjuanxing_auto_v2_edge) | Microsoft Edge 版 |
-| V2.5 | [`wenjuanxing_auto_v2_5_edge.py`](./wenjuanxing_auto_v2_5_edge.py) | Microsoft Edge 版，支持外部简答题答案池 |
-| V2.7 | [`wenjuanxing_auto_v2_7_fixed_quota_edge.py`](./wenjuanxing_auto_v2_7_fixed_quota_edge.py) | Microsoft Edge 固定配额版 |
-| V3 | [`wenjuanxing_auto_v3_edge_rotating_proxy.py`](./wenjuanxing_auto_v3_edge_rotating_proxy.py) | Microsoft Edge 代理轮换版，额外依赖 `requests` |
-
-## 部署环境要求
-
-### 1. 系统与硬件
-
-| 项目 | 建议配置 |
-| --- | --- |
-| 操作系统 | Windows 11 64 位；Windows 10 需确认浏览器及依赖仍受支持 |
-| CPU | 双核及以上 |
-| 内存 | 4 GB 起步，推荐 8 GB 及以上 |
-| 磁盘 | 建议预留 2 GB 可用空间 |
-| Python | 推荐 Python 3.11 或 3.12（64 位） |
-| 图形环境 | 可正常打开桌面浏览器 |
-| 网络 | 能访问 PyPI、浏览器下载站点及获授权的测试环境 |
-
-以上硬件和 Python 版本为部署建议，尚未进行最低配置基准测试。macOS 和 Linux 的兼容性尚未验证。当前脚本使用有界面浏览器模式，纯命令行服务器及移动端不属于已验证的部署环境。
-
-### 2. 浏览器与依赖
-
-| 版本 | 浏览器通道 | Python 第三方库 |
-| --- | --- | --- |
-| V1 | Chrome（chrome） | playwright |
-| V2 | Edge（msedge） | playwright |
-| V2.5 | Edge（msedge） | playwright |
-| V2.7 | Edge（msedge） | playwright |
-| V3 | Edge（msedge） | playwright、requests |
-
-请从 [Chrome 官网](https://www.google.com/chrome/) 或 [Edge 官网](https://www.microsoft.com/edge) 安装对应的桌面浏览器。Playwright 自带的 Chromium 与脚本指定的 Chrome / Edge 通道并不完全等价。
-
-`asyncio`、`random`、`os` 和 `urllib.parse` 属于 Python 标准库，无需单独安装。Git 为可选工具，GPU、Node.js 和数据库均非基础 Python 环境的必需组件。
-
-### 3. Python 环境准备（Windows）
-
-从 [Python 官网](https://www.python.org/downloads/) 下载 Python，安装时建议勾选 Add Python to PATH。
-
-在 PowerShell 中检查 Python：
-
-```powershell
-python --version
-python -m pip --version
+```text
+WenjuanXing-AUTO/
+├── scripts/                         # 当前主力版本
+│   ├── v2.5_cross_platform.py       # 推荐：Windows / macOS 双端通用版（自动探测浏览器 + 断点续传）
+│   ├── start_macos.command          # macOS 一键启动器（自动建虚拟环境并运行 v2.5）
+│   ├── v2.7_fixed_quota_edge.py     # 固定配额 Edge 版
+│   └── v3_rotating_proxy_edge.py    # 代理轮换 Edge 版（额外依赖 requests）
+├── assets/                          # 外部配置与文案模板
+│   └── 简答题答案池.txt               # 外部简答题答案池（每行一条）
+├── legacy/                          # 历史早期版本归档
+│   ├── v1_chrome.py                 # V1 初始 Chrome 版
+│   ├── v2_edge.py                   # V2 早期 Edge 版
+│   └── v2.5_edge_original.py        # V2.5 原始 Windows Edge 版
+├── requirements.txt                 # Python 依赖清单
+├── .gitignore
+├── LICENSE
+└── README.md
 ```
 
-建议在独立的虚拟环境中管理项目依赖。在项目目录下执行：
+## 脚本版本一览
+
+| 版本 | 脚本路径 | 适用系统 | 浏览器 | 说明 |
+| --- | --- | --- | --- | --- |
+| **V2.5 通用版（推荐）** | [`scripts/v2.5_cross_platform.py`](./scripts/v2.5_cross_platform.py) | Windows / macOS | 自动探测 Chrome / Edge / Chromium | 支持配额控制、断点续传、外置答案池、验证提醒与防重复实例锁 |
+| V2.7 | [`scripts/v2.7_fixed_quota_edge.py`](./scripts/v2.7_fixed_quota_edge.py) | Windows | Edge (`msedge`) | 固定配额 Edge 版 |
+| V3 | [`scripts/v3_rotating_proxy_edge.py`](./scripts/v3_rotating_proxy_edge.py) | Windows | Edge (`msedge`) | 代理轮换版，额外依赖 `requests` |
+| V1 / V2 / V2.5 原版 | [`legacy/`](./legacy/) | Windows | Chrome / Edge | 早期历史版本归档 |
+
+## 快速开始
+
+### Windows（PowerShell）
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install playwright requests
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 预览配额计划（不启动浏览器）
+.\.venv\Scripts\python.exe scripts\v2.5_cross_platform.py --plan
+
+# 测试模式（是 1 份 / 否 1 份）
+.\.venv\Scripts\python.exe scripts\v2.5_cross_platform.py --test
 ```
 
-其中 requests 仅为 V3 的额外依赖。仓库目前未提供锁定版本的 requirements.txt，因此上述命令安装的是当时可用的兼容版本，并非经过完整回归测试的固定版本组合。
+> 如使用 V3 代理轮换版，请额外执行 `pip install requests`。
 
-### 4. 环境自检
+### macOS
 
-```powershell
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -c "import playwright, requests; print('Dependencies OK')"
+方式一：直接双击 [`scripts/start_macos.command`](./scripts/start_macos.command)（若首次提示无权限，在终端执行一次 `chmod +x scripts/start_macos.command`）。
+
+方式二：终端手动运行：
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 默认自动优先启动 Chrome，找不到则回退 Edge / Chromium
+python3 scripts/v2.5_cross_platform.py --test
+
+# 长跑时可加 caffeinate 防止系统休眠
+caffeinate -i python3 scripts/v2.5_cross_platform.py --slow
 ```
 
-确认对应浏览器能够正常手动启动。`wenjuanxing_auto_v1_chrome` 和 `wenjuanxing_auto_v2_edge` 保留了原文件没有 `.py` 后缀的形式；运行时可将路径直接传给 Python，使用编辑器时也可将本地副本保存为 UTF-8 编码的 Python 文件。
+## 常用命令行参数（V2.5 通用版）
 
-### 5. 常见环境问题
-
-| 问题 | 排查建议 |
+| 参数 | 说明 |
 | --- | --- |
-| python 无法识别 | 检查 Python 安装及 PATH，重新打开终端 |
-| No module named playwright / requests | 检查依赖是否安装在当前 Python 虚拟环境 |
-| 浏览器 executable 不存在 | 确认已安装对应的 Chrome 或 Edge |
-| 浏览器无法打开 | 检查桌面会话、浏览器安装及系统权限 |
-| pip 下载失败 | 检查网络连接及软件源可用性 |
-| 中文乱码 | 使用 UTF-8 编码保存源码 |
+| `--plan` | 仅打印配额与运行配置，不启动浏览器 |
+| `--test` | 测试跑（是 1 份 / 否 1 份，使用独立进度文件） |
+| `--yes N` / `--no N` | 自定义本次运行份数（使用独立自定义进度文件，不覆盖正式进度） |
+| `--slow` | 慢速模式（份间间隔 20~35 秒） |
+| `--browser auto\|chrome\|msedge\|chromium` | 指定浏览器通道 |
+| `--height 760` | 自定义浏览器视口高度（默认 macOS 760 / Windows 900） |
+| `--proxy http://127.0.0.1:7897` | 指定代理地址 |
+| `--batch N --rest 600` | 每跑 N 份休息指定秒数 |
+| `--reset` | 清空当前模式的进度文件后重新开始 |
 
-### 6. 测试与数据规范
+## 测试与数据规范
 
 仅在自己创建或明确获授权的测试问卷中验证功能。测试记录应与正式调查数据隔离，不得将自动生成的答卷作为真实受访者数据使用。遵守平台规则，不绕过访问限制或验证机制。请勿将账号凭据、API 密钥或真实受访者个人信息提交到公开仓库。
 
 ## 许可证
 
-本项目采用 [MIT 许可证](./LICENSE)。Copyright (c) 2026 Jason706DEMO。
+本项目采用 [MIT 许可证](./LICENSE)。Copyright (c) 2026 Jason706DEMO.
