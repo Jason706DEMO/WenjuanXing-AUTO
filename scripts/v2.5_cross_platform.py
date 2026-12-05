@@ -104,6 +104,17 @@ FEEDBACK_POOL = [
 
 FEEDBACK_NO_REPEAT = True
 
+# 留空以使用 Edge 原生 UA，避免与 Sec-Ch-Ua 请求头版本不一致
+UA = ""
+
+LAUNCH_ARGS = ["--disable-blink-features=AutomationControlled"]
+INIT_SCRIPT = """
+Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+try { Object.defineProperty(navigator, 'languages', {get: () => ['zh-CN', 'zh', 'en']}); } catch (e) {}
+"""
+
+PROXY_SERVER = ""
+
 _pool_cache = None
 _feedback_bag = []
 _captcha_hits = 0
@@ -242,7 +253,7 @@ def get_feedback_pool():
                     if line and not line.startswith("#"):
                         pool.append(line)
             if pool:
-                log(f"已从 {os.path.basename(FEEDBACK_FILE)} 读取 {len(pool)} 条简答题答案")
+                log(f"已从 {os.path.basename(target_file)} 读取 {len(pool)} 条简答题答案")
     except Exception as e:
         log(f"读取答案文件失败，改用内置答案池: {e}")
 
@@ -255,19 +266,40 @@ def get_feedback_pool():
     return _pool_cache
 
 
-def pick_feedback_text():
+def _ensure_feedback_bag(min_size):
     global _feedback_bag
     pool = get_feedback_pool()
     if not pool:
-        return "FEEDBACK_TEXT_PLACEHOLDER"
+        return
+    while len(_feedback_bag) < min_size:
+        batch = list(pool)
+        random.shuffle(batch)
+        _feedback_bag = batch + _feedback_bag
 
+
+def peek_feedback_texts(count):
+    pool = get_feedback_pool()
+    need = max(1, int(count))
+    if not pool:
+        return ["FEEDBACK_TEXT_PLACEHOLDER"]
     if not FEEDBACK_NO_REPEAT or len(pool) == 1:
-        return random.choice(pool)
+        return [random.choice(pool) for _ in range(need)]
+    _ensure_feedback_bag(need)
+    return [_feedback_bag[-1 - i] for i in range(need)]
 
-    if not _feedback_bag:
-        _feedback_bag = list(pool)
-        random.shuffle(_feedback_bag)
-    return _feedback_bag.pop()
+
+def consume_feedback_texts(used):
+    global _feedback_bag
+    pool = get_feedback_pool()
+    if not pool or not FEEDBACK_NO_REPEAT or len(pool) == 1 or used <= 0:
+        return
+    del _feedback_bag[-min(int(used), len(_feedback_bag)):]
+
+
+def pick_feedback_text():
+    text = peek_feedback_texts(1)[0]
+    consume_feedback_texts(1)
+    return text
 
 
 def pick_next_answer(remaining, plan):
@@ -286,13 +318,21 @@ Q1_CHECKED_JS = """() => {
 VISIBLE_FIELDS_JS = """() => [...document.querySelectorAll('.field')].filter(b => b.offsetParent !== null).length"""
 
 FILL_ALL_JS = r"""async ({feedback, timing}) => {
-  const stat = {rates: 0, checks: 0, radios: 0, texts: 0, otherSkipped: 0,
+  const stat = {rates: 0, checks: 0, radios: 0, selects: 0, texts: 0, otherSkipped: 0,
                 answered: 0, elapsedMs: 0};
   const blocks = [...document.querySelectorAll('.field')].filter(b => b.offsetParent !== null);
   const started = performance.now();
   const sleep = ms => new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
   const between = (lo, hi) => lo + Math.random() * Math.max(0, hi - lo);
   const pause = (lo, hi) => sleep(between(lo, hi));
+  const shuffle = arr => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
 
   const readQuestion = async b => {
     try { b.scrollIntoView({behavior: 'smooth', block: 'center'}); } catch (_) {}
@@ -303,6 +343,7 @@ FILL_ALL_JS = r"""async ({feedback, timing}) => {
   };
 
   const afterClick = () => pause(timing.click_min, timing.click_max);
+  let textIdx = 0;
 
   for (const b of blocks) {
     if (b.getAttribute('topic') === '1') continue;          // 第 1 题由配额逻辑处理
@@ -330,7 +371,7 @@ FILL_ALL_JS = r"""async ({feedback, timing}) => {
         await readQuestion(b);
         const pool = usable.length ? usable : boxes;
         const n = Math.min(pool.length, 1 + Math.floor(Math.random() * 3));
-        const idx = [...pool.keys()].sort(() => Math.random() - 0.5).slice(0, n);
+        const idx = shuffle([...pool.keys()]).slice(0, n);
         for (const i of idx) {
           const a = pool[i].querySelector('a.jqcheck');
           if (a) {
@@ -344,15 +385,33 @@ FILL_ALL_JS = r"""async ({feedback, timing}) => {
       continue;
     }
 
+    const selects = [...b.querySelectorAll('select')].filter(n => n.offsetParent !== null);
+    if (selects.length && !b.querySelector('input[type=radio], input[type=checkbox]')) {
+      for (const s of selects) {
+        const isValidOpt = o => o && !o.disabled && o.value && o.value !== '0' && !/请选择/.test(o.text || '');
+        const curOpt = s.options[s.selectedIndex];
+        const opts = [...s.options].filter(isValidOpt);
+        if (opts.length && !isValidOpt(curOpt)) {
+          await readQuestion(b);
+          const chosen = opts[Math.floor(Math.random() * opts.length)];
+          s.value = chosen.value;
+          s.dispatchEvent(new Event('change', {bubbles: true}));
+          stat.selects++;
+          stat.answered++;
+          await afterClick();
+        }
+      }
+      continue;
+    }
+
     const ts = [...b.querySelectorAll('textarea, input[type=text]')]
       .filter(n => n.offsetParent !== null && !n.classList.contains('OtherText'));
-    if (ts.length) {
-      let idx = 0;
+    if (ts.length && !b.querySelector('input[type=radio], input[type=checkbox]')) {
       for (const t of ts) {
-        if (!t.value) {
+        if (!(t.value || '').trim()) {
           await readQuestion(b);
-          const answer = feedback[idx % feedback.length] || '';
-          idx++;
+          const answer = (feedback.length ? feedback[textIdx % feedback.length] : '') || '';
+          textIdx++;
           t.focus();
           t.value = '';
           for (const ch of answer) {
@@ -367,6 +426,33 @@ FILL_ALL_JS = r"""async ({feedback, timing}) => {
           await afterClick();
         }
       }
+      continue;
+    }
+
+    const radioInputs = [...b.querySelectorAll('input[type=radio]')].filter(inp => {
+      const container = inp.closest('td, .ui-radio, .jqradiowrapper, tr');
+      return container ? container.offsetParent !== null : inp.offsetParent !== null;
+    });
+    const radioGroups = new Map();
+    for (const inp of radioInputs) {
+      const name = inp.getAttribute('name') || '';
+      if (!radioGroups.has(name)) radioGroups.set(name, []);
+      const container = inp.closest('td, .ui-radio, .jqradiowrapper');
+      const target = (container && container.querySelector('a.jqradio')) || inp;
+      radioGroups.get(name).push({inp, target});
+    }
+    if (radioGroups.size > 1) {
+      let rowAnswered = false;
+      for (const group of radioGroups.values()) {
+        if (group.some(g => g.inp.checked)) continue;
+        const pick = group[Math.floor(Math.random() * group.length)];
+        await readQuestion(pick.target.closest('tr') || b);
+        pick.target.click();
+        stat.radios++;
+        rowAnswered = true;
+        await afterClick();
+      }
+      if (rowAnswered) stat.answered++;
       continue;
     }
 
@@ -388,9 +474,43 @@ BAD_TOPICS_JS = """() => {
   const bad = [];
   for (const b of blocks) {
     if (b.getAttribute('req') !== '1') continue;
-    const ok = b.querySelector('input[type=radio]:checked, input[type=checkbox]:checked') ||
-               b.querySelector('a.rate-onlarge, a.rate-on') ||
-               (() => { const t = b.querySelector('textarea, input[type=text]'); return t && t.value; })();
+    const radioInputs = [...b.querySelectorAll('input[type=radio]')].filter(inp => {
+      const container = inp.closest('td, .ui-radio, .jqradiowrapper, tr');
+      return container ? container.offsetParent !== null : inp.offsetParent !== null;
+    });
+    const radioGroups = new Map();
+    for (const inp of radioInputs) {
+      const name = inp.getAttribute('name') || '';
+      if (!radioGroups.has(name)) radioGroups.set(name, []);
+      radioGroups.get(name).push(inp);
+    }
+    if (radioGroups.size > 1) {
+      const allRowsOk = [...radioGroups.values()].every(group => group.some(inp => inp.checked));
+      if (!allRowsOk) bad.push(b.getAttribute('topic'));
+      continue;
+    }
+    const selects = [...b.querySelectorAll('select')].filter(n => n.offsetParent !== null);
+    const texts = [...b.querySelectorAll('textarea, input[type=text]')]
+      .filter(n => n.offsetParent !== null && !n.classList.contains('OtherText'));
+    const hasChoice = b.querySelector(
+      'input[type=radio], input[type=checkbox], a.rate-offlarge, a.rate-off, a.rate-onlarge, a.rate-on'
+    );
+    let ok = false;
+    if (hasChoice) {
+      ok = Boolean(
+        b.querySelector('input[type=radio]:checked, input[type=checkbox]:checked') ||
+        b.querySelector('a.rate-onlarge, a.rate-on')
+      );
+    } else if (selects.length) {
+      ok = selects.every(s => {
+        const cur = s.options[s.selectedIndex];
+        return cur && !cur.disabled && cur.value && cur.value !== '0' && !/请选择/.test(cur.text || '');
+      });
+    } else if (texts.length) {
+      ok = texts.every(t => (t.value || '').trim().length > 0);
+    } else {
+      ok = true;
+    }
     if (!ok) bad.push(b.getAttribute('topic'));
   }
   return bad;
@@ -409,17 +529,6 @@ SECURITY_RETRY_SIGNS = ("需要安全校验，请重新提交", "需要安全验
                         "安全校验后重新提交", "安全验证后重新提交")
 SECURITY_CONFIRM_BUTTONS = ("确认", "确定", "知道了")
 CAPTCHA_DETECT = True
-
-# 留空以使用 Edge 原生 UA，避免与 Sec-Ch-Ua 请求头版本不一致
-UA = ""
-
-LAUNCH_ARGS = ["--disable-blink-features=AutomationControlled"]
-INIT_SCRIPT = """
-Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
-try { Object.defineProperty(navigator, 'languages', {get: () => ['zh-CN', 'zh', 'en']}); } catch (e) {}
-"""
-
-PROXY_SERVER = ""
 
 DETECT_JS = """() => {
     const visible = (e, minW, minH) => {
@@ -527,11 +636,7 @@ async def click_security_confirm(page):
                         return True
             except Exception:
                 continue
-    try:
-        await page.keyboard.press("Enter")
-        return True
-    except Exception:
-        return False
+    return False
 
 
 async def handle_security_retry(page, tag):
@@ -676,9 +781,16 @@ async def check_page_outcome(page):
     try:
         info = await page.evaluate("""() => {
             const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
+            const isVisible = e => {
+                if (!e) return false;
+                const r = e.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) return false;
+                const st = getComputedStyle(e);
+                return st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity || '1') > 0;
+            };
             const errSel = '.errorMessage, .ValError, .layui-layer-content, .wjxui-dialog, .weui-dialog__bd';
             const errText = [...document.querySelectorAll(errSel)]
-                .filter(e => e.offsetParent !== null || getComputedStyle(e).display !== 'none')
+                .filter(isVisible)
                 .map(e => norm(e.innerText))
                 .filter(Boolean)
                 .join(' | ');
@@ -704,7 +816,8 @@ async def submit_and_confirm(page, tag):
     captcha_done = False
     security_retries = 0
 
-    for _round in range(1, 4):
+    max_rounds = 2 + SECURITY_RETRY_LIMIT
+    for _round in range(1, max_rounds + 1):
         if _round > 1:
             status, detail = await check_page_outcome(page)
             if status == "success":
@@ -724,6 +837,13 @@ async def submit_and_confirm(page, tag):
 
         btn = page.locator("#ctlNext")
         if not await btn.count():
+            status, detail = await check_page_outcome(page)
+            if status == "success":
+                log(f"{tag} ✅ 提交成功（答卷号 {detail or '未解析'}）")
+                return True, detail
+            if status == "fail":
+                log(f"{tag} ⚠️ 页面提示异常：{detail}")
+                return False, ""
             log(f"{tag} ⚠️ 找不到提交按钮 #ctlNext，本份作废")
             return False, ""
         try:
@@ -804,6 +924,7 @@ async def submit_one(browser, want, tag):
             log(f"{tag} ⚠️ 第 1 题没能选中「{ANSWER_TEXT[want]}」，本份作废")
             return False, ""
 
+        used_texts = 0
         if want == "no":
 
             jumped = False
@@ -822,14 +943,16 @@ async def submit_one(browser, want, tag):
             log(f"{tag} 第 1 题＝否，已跳转到结束，准备提交")
         else:
 
-            pool = get_feedback_pool()
-            picked_feedback = [pick_feedback_text() for _ in range(min(len(pool), 5))]
+            picked_feedback = peek_feedback_texts(10)
             fill_payload = {"feedback": picked_feedback, "timing": HUMAN_TIMING_MS}
             stat = await page.evaluate(FILL_ALL_JS, fill_payload)
+            used_texts += int(stat.get("texts", 0))
             bad = await page.evaluate(BAD_TOPICS_JS)
             if bad:
                 await asyncio.sleep(0.3)
-                stat2 = await page.evaluate(FILL_ALL_JS, fill_payload)
+                remaining_feedback = picked_feedback[used_texts:] or picked_feedback
+                stat2 = await page.evaluate(FILL_ALL_JS, {"feedback": remaining_feedback, "timing": HUMAN_TIMING_MS})
+                used_texts += int(stat2.get("texts", 0))
                 log(f"{tag} 补填一轮：{stat2}")
                 bad = await page.evaluate(BAD_TOPICS_JS)
             if bad:
@@ -841,7 +964,10 @@ async def submit_one(browser, want, tag):
             if not await handle_captcha(page, tag):
                 return False, ""
 
-        return await submit_and_confirm(page, tag)
+        ok, rid = await submit_and_confirm(page, tag)
+        if ok and used_texts > 0:
+            consume_feedback_texts(used_texts)
+        return ok, rid
 
     except Exception as e:
         log(f"{tag} ⚠️ 本份出错: {e}")
@@ -853,14 +979,24 @@ async def submit_one(browser, want, tag):
             pass
 
 
-def load_state(path, url):
+def load_state(path, url, expected_quota=None, allow_restart_if_done=False):
     try:
         if os.path.isfile(path):
             with open(path, "r", encoding="utf-8") as f:
                 st = json.load(f)
-            if st.get("url") == url and isinstance(st.get("done"), dict):
-                return st
-            log("进度文件与当前问卷不一致，按新任务重新计数")
+            if st.get("url") != url or not isinstance(st.get("done"), dict):
+                log("进度文件与当前问卷不一致，按新任务重新计数")
+                return None
+            if expected_quota is not None:
+                if st.get("quota") != expected_quota:
+                    log("进度文件配额与当前任务不一致，按新任务重新计数")
+                    return None
+                if allow_restart_if_done and all(
+                    int(st["done"].get(k, 0)) >= expected_quota[k] for k in expected_quota
+                ):
+                    log("上次同配额任务已完成，本次按新任务重新计数")
+                    return None
+            return st
     except Exception as e:
         log(f"读取进度文件失败，重新计数: {e}")
     return None
@@ -917,13 +1053,13 @@ async def main():
         CAPTCHA_MANUAL_WAIT = max(0, int(args.wait_captcha))
     if args.height is not None:
         VIEWPORT_HEIGHT = max(600, int(args.height))
-    PROXY_SERVER = (args.proxy or "").strip()
+    if args.proxy is not None:
+        PROXY_SERVER = args.proxy.strip()
     if args.no_captcha:
         CAPTCHA_DETECT = False
 
-    if args.reset and os.path.isfile(state_path):
-        os.remove(state_path)
-        log(f"已清空进度文件 {os.path.basename(state_path)}")
+    batch_size = max(0, int(args.batch or 0))
+    rest_seconds = max(0, int(args.rest or 0))
 
     log("=" * 60)
     log(f"任务模式：{mode}｜问卷：{SURVEY_URL}")
@@ -939,12 +1075,18 @@ async def main():
     log(f"验证码检测：{'关闭（--no-captcha）' if not CAPTCHA_DETECT else '开启（只认真实弹窗，普通问卷页不会误判）'}")
     if PROXY_SERVER:
         log(f"代理：{PROXY_SERVER}（每份新建上下文都走它）")
-    if args.batch:
-        log(f"分批：每 {args.batch} 份休息 {args.rest} 秒")
+    if batch_size > 0:
+        log(f"分批：每 {batch_size} 份休息 {rest_seconds} 秒")
     log("=" * 60)
 
     if args.plan:
         return 0
+    if not SURVEY_URL.startswith(("http://", "https://")):
+        log("❌ SURVEY_URL 尚未填写有效的问卷链接（需以 http:// 或 https:// 开头），请先修改脚本顶部配置。")
+        return 1
+    if args.reset and os.path.isfile(state_path):
+        os.remove(state_path)
+        log(f"已清空进度文件 {os.path.basename(state_path)}")
     if sum(quota.values()) == 0:
         log("配额已经跑满，无需再跑。要重跑请加 --reset 或改 ALREADY_SUBMITTED。")
         return 0
@@ -953,7 +1095,13 @@ async def main():
         log("⚠️ 简答题答案池为空，请先在 FEEDBACK_POOL 里写文案，或创建 简答题答案池.txt")
         return 1
 
-    state = None if args.reset else load_state(state_path, SURVEY_URL)
+    is_ephemeral_mode = mode in ("测试", "自定义")
+    state = None if args.reset else load_state(
+        state_path,
+        SURVEY_URL,
+        expected_quota=quota if is_ephemeral_mode else None,
+        allow_restart_if_done=is_ephemeral_mode,
+    )
     if state:
         done = {k: min(int(state.get("done", {}).get(k, 0)), quota[k]) for k in quota}
         log(f"发现进度文件，继续跑：已完成 是 {done['yes']} / 否 {done['no']}")
@@ -1039,9 +1187,9 @@ async def main():
                     captcha_streak = 0
 
                 if sum(remaining.values()) > 0:
-                    if args.batch and submissions_this_run % args.batch == 0:
-                        log(f"☕ 已跑 {submissions_this_run} 份，按 --batch 休息 {args.rest} 秒降频…")
-                        await asyncio.sleep(args.rest)
+                    if batch_size > 0 and submissions_this_run % batch_size == 0:
+                        log(f"☕ 已跑 {submissions_this_run} 份，按 --batch 休息 {rest_seconds} 秒降频…")
+                        await asyncio.sleep(rest_seconds)
                     else:
                         wait = random.uniform(*gap)
                         if captcha_streak:
