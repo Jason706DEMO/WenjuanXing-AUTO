@@ -41,6 +41,15 @@ venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pip_cache/
+
+# PyInstaller / EXE packaging
+build/
+dist/
+release/
+*.spec
+.pyinstaller_cache/
+.build_tmp/
 
 # Logs and temporary files
 *.log

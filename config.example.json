@@ -1,0 +1,124 @@
+{
+  "SURVEY_URL": "https://www.wjx.cn/vm/YOUR_SURVEY_ID.aspx",
+  "quota_mode": "balanced",
+  "quota": {
+    "target_yes": 230,
+    "target_no": 50,
+    "already_submitted": {
+      "yes": 0,
+      "no": 0
+    },
+    "test_plan": {
+      "yes": 1,
+      "no": 1
+    },
+    "answer_text": {
+      "yes": "请继续作答",
+      "no": "感谢您的参与"
+    },
+    "answer_value": {
+      "yes": "1",
+      "no": "2"
+    },
+    "fixed_order": [
+      "yes",
+      "no"
+    ]
+  },
+  "browser": {
+    "channel": "auto",
+    "viewport_width": 1280,
+    "viewport_height": 900,
+    "user_agent": "",
+    "locale": "zh-CN",
+    "timezone_id": "Asia/Shanghai",
+    "launch_args": [
+      "--disable-blink-features=AutomationControlled"
+    ]
+  },
+  "timing": {
+    "gap_production": [
+      8.0,
+      15.0
+    ],
+    "gap_slow": [
+      20.0,
+      35.0
+    ],
+    "gap_test": [
+      0.8,
+      1.5
+    ],
+    "initial_read_seconds": [
+      2.5,
+      6.0
+    ],
+    "final_review_seconds": [
+      3.0,
+      7.0
+    ],
+    "human_timing_ms": {
+      "read_min": 650,
+      "read_max": 1800,
+      "click_min": 220,
+      "click_max": 650,
+      "text_key_min": 45,
+      "text_key_max": 125,
+      "pause_chance": 0.08,
+      "pause_min": 1800,
+      "pause_max": 4500
+    }
+  },
+  "retry_and_captcha": {
+    "max_retry_per_survey": 3,
+    "max_attempt_factor": 6,
+    "captcha_detect": true,
+    "captcha_manual_wait": 180,
+    "captcha_auto_kick": true,
+    "captcha_give_up": 3,
+    "backoff_min_gap": 20.0,
+    "cooldown_seconds": 600,
+    "security_retry_limit": 2,
+    "security_retry_delay": [
+      12.0,
+      20.0
+    ]
+  },
+  "proxy": {
+    "static_proxy": "",
+    "rotating": {
+      "enabled": false,
+      "provider": "clash",
+      "clash_proxy_port": 7897,
+      "clash_api_url": "http://127.0.0.1:9097",
+      "clash_secret": "YOUR_CLASH_SECRET_OR_EMPTY",
+      "proxy_group_name": "节点选择",
+      "exclude_keywords": [
+        "自动选择",
+        "故障转移",
+        "DIRECT",
+        "REJECT",
+        "剩余流量",
+        "套餐到期",
+        "官网",
+        "网址"
+      ],
+      "api_extract_url": "",
+      "proxy_scheme": "http",
+      "switch_delay_seconds": 1.0,
+      "request_timeout": 5.0
+    }
+  },
+  "feedback": {
+    "pool_file": "assets/简答题答案池.txt",
+    "no_repeat": true
+  },
+  "paths": {
+    "filler_js": "assets/filler.js",
+    "state_file": "运行进度.json",
+    "state_custom_file": "运行进度_自定义.json",
+    "state_test_file": "运行进度_测试.json",
+    "log_file": "运行日志.txt",
+    "lock_file": "运行中.lock"
+  }
+}
