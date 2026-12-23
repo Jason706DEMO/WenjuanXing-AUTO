@@ -10,7 +10,7 @@ import random
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 DEFAULT_FEEDBACK_POOL: list[str] = [
     "希望提高出餐速度，减少等待时间。",
@@ -169,11 +169,38 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
     return merged
 
 
-class Logger:
-    """支持 Windows 终端防乱码输出与 UTF-8 日志文件追加的日志器。"""
+def get_resource_path(project_root: Path, raw_path: str) -> Path:
+    """解析资源文件路径：优先读取项目根目录（允许外部编辑），打包环境下找不到时回退到 _MEIPASS。"""
+    candidate = resolve_path(project_root, raw_path)
+    if candidate.exists() or not getattr(sys, "frozen", False):
+        return candidate
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / raw_path
+        if bundled.exists():
+            return bundled
+    return candidate
 
-    def __init__(self, log_file: str | Path | None = None):
+
+def save_config(config_path: str | Path, config: dict[str, Any]) -> None:
+    """将配置字典以格式化 UTF-8 JSON 写入配置文件。"""
+    path = Path(config_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+class Logger:
+    """支持 Windows 终端防乱码输出、UTF-8 日志文件追加与实时 UI 回调的日志器。"""
+
+    def __init__(
+        self,
+        log_file: str | Path | None = None,
+        on_log: Callable[[str], None] | None = None,
+    ):
         self.log_file = Path(log_file) if log_file else None
+        self.on_log = on_log
 
     def log(self, msg: str) -> None:
         line = f"[{datetime.now():%H:%M:%S}] {msg}"
@@ -189,6 +216,12 @@ class Logger:
                 self.log_file.parent.mkdir(parents=True, exist_ok=True)
                 with self.log_file.open("a", encoding="utf-8") as f:
                     f.write(line + "\n")
+            except Exception:
+                pass
+
+        if self.on_log is not None:
+            try:
+                self.on_log(line)
             except Exception:
                 pass
 

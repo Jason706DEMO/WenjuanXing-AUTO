@@ -11,9 +11,12 @@ from .state import (
     ProgressStore,
     WindowsInstanceLock,
     get_project_root,
+    get_resource_path,
     load_config,
     resolve_path,
+    save_config,
 )
+from .web_ui import UiController, launch_web_ui
 
 __all__ = [
     "BrowserManager",
@@ -26,9 +29,13 @@ __all__ = [
     "QuotaPlan",
     "QuotaStrategy",
     "SurveyRunner",
+    "UiController",
     "WindowsInstanceLock",
     "build_quota_plan",
     "get_project_root",
+    "get_resource_path",
+    "launch_web_ui",
     "load_config",
     "resolve_path",
+    "save_config",
 ]

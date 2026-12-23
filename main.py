@@ -1,4 +1,4 @@
-"""问卷星自动化 V4（Windows 模块化统一版）CLI 与双击交互入口。"""
+"""问卷星自动化 V4（Windows 模块化统一版）Web UI / CLI / 控制台菜单统一入口。"""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from core import (
     WindowsInstanceLock,
     build_quota_plan,
     get_project_root,
+    launch_web_ui,
     load_config,
     resolve_path,
 )
@@ -29,13 +30,21 @@ APP_VERSION = "V4（Windows 模块化统一版）"
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=f"问卷星自动化 {APP_VERSION}：动态平衡/固定配额 + 断点续传 + 代理轮换"
+        description=f"问卷星自动化 {APP_VERSION}：Web 控制台 + 动态平衡/固定配额 + 断点续传 + 代理轮换"
     )
     parser.add_argument(
         "--config",
         default=str(PROJECT_ROOT / "config.json"),
         help="配置文件路径，默认使用程序同级目录下的 config.json",
     )
+    parser.add_argument("--ui", action="store_true", help="启动图形化 Web UI 控制面板（双击默认模式）")
+    parser.add_argument("--menu", action="store_true", help="启动命令行数字菜单交互模式")
+    parser.add_argument(
+        "--browser-ui",
+        action="store_true",
+        help="配合 --ui 或无参数启动时，直接使用系统浏览器打开控制面板而不启用桌面独立窗口",
+    )
+    parser.add_argument("--port", type=int, default=0, help="指定 Web UI 本地监听端口，默认随机可用端口")
     parser.add_argument("--plan", action="store_true", help="仅打印配额与运行配置，不启动浏览器")
     parser.add_argument("--test", action="store_true", help="测试跑：是 1 份 / 否 1 份，使用独立进度文件")
     parser.add_argument("--yes", type=int, default=None, help="自定义本次只跑「是」多少份")
@@ -69,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def prompt_interactive_argv() -> list[str] | None:
-    """双击无参数启动时展示数字选择菜单，返回映射后的 CLI 参数列表；返回 None 表示取消退出。"""
+    """命令行菜单交互（--menu）：返回映射后的 CLI 参数列表；返回 None 表示退出。"""
     print("=" * 60)
     print(f"  WenjuanXing-AUTO {APP_VERSION}")
     print(f"  工作目录：{PROJECT_ROOT}")
@@ -80,6 +89,7 @@ def prompt_interactive_argv() -> list[str] | None:
     print("  3. 正式开跑（默认速度）")
     print("  4. 慢速开跑（等同 --slow，推荐单 IP 防风控）")
     print("  5. 清空当前进度（等同 --reset）")
+    print("  6. 打开 Web 图形控制台（等同 --ui）")
     print("  0. 退出")
     print("=" * 60)
 
@@ -89,23 +99,24 @@ def prompt_interactive_argv() -> list[str] | None:
         "3": [],
         "4": ["--slow"],
         "5": ["--reset"],
+        "6": ["--ui"],
         "0": None,
         "q": None,
     }
 
     while True:
         try:
-            choice = input("请输入选项 [1-5，0 退出]：").strip().lower()
+            choice = input("请输入选项 [1-6，0 退出]：").strip().lower()
         except (EOFError, KeyboardInterrupt):
             print("\n已取消启动。")
             return None
         if choice in menu_map:
             return menu_map[choice]
-        print("输入无效，请输入 1~5 之间的数字（或输入 0 退出）。")
+        print("输入无效，请输入 1~6 之间的数字（或输入 0 退出）。")
 
 
 def pause_before_exit() -> None:
-    """在退出前停顿等待回车，防止双击运行 .exe 时窗口闪退。"""
+    """在交互模式退出前停顿等待回车，防止窗口闪退看不到报错。"""
     try:
         input("\n按回车键关闭窗口...")
     except (EOFError, KeyboardInterrupt):
@@ -162,10 +173,7 @@ def build_runner(args: argparse.Namespace) -> tuple[SurveyRunner, Path, Logger]:
     return runner, lock_file, logger
 
 
-def _run_with_args(effective_argv: list[str]) -> int:
-    parser = build_parser()
-    args = parser.parse_args(effective_argv)
-
+def _run_cli(args: argparse.Namespace) -> int:
     try:
         runner, lock_file, logger = build_runner(args)
     except Exception as e:
@@ -187,26 +195,41 @@ def _run_with_args(effective_argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    is_interactive_launch = argv is None and len(sys.argv) == 1
+    is_double_click = argv is None and len(sys.argv) == 1
+    need_pause = False
+
     try:
-        if is_interactive_launch:
+        parser = build_parser()
+        raw_argv = list(argv) if argv is not None else sys.argv[1:]
+        args = parser.parse_args(raw_argv)
+
+        if args.menu:
+            need_pause = True
             chosen_argv = prompt_interactive_argv()
             if chosen_argv is None:
                 return 0
-            effective_argv = chosen_argv
-        else:
-            effective_argv = list(argv) if argv is not None else sys.argv[1:]
+            args = parser.parse_args(chosen_argv)
 
-        return _run_with_args(effective_argv)
+        # 双击无参数启动或显式传入 --ui 时打开 Web UI 控制台
+        if is_double_click or args.ui:
+            return launch_web_ui(
+                project_root=PROJECT_ROOT,
+                config_path=Path(args.config),
+                app_version=APP_VERSION,
+                port=args.port,
+                browser_only=args.browser_ui,
+            )
+
+        return _run_cli(args)
     except SystemExit as exc:
-        code = exc.code if isinstance(exc.code, int) else 1
-        return code
+        return exc.code if isinstance(exc.code, int) else 1
     except Exception as exc:
+        need_pause = need_pause or is_double_click
         print(f"\n❌ 程序运行出现未捕获异常：{exc}", file=sys.stderr)
         traceback.print_exc()
         return 1
     finally:
-        if is_interactive_launch:
+        if need_pause:
             pause_before_exit()
 
 

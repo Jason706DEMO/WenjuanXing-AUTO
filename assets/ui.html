@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WenjuanXing-AUTO V4 控制面板</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --terminal-bg: #0f172a;
+      --terminal-text: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 16px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .status-pill.running {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: #bbf7d0;
+    }
+    .status-pill.running .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+      animation: pulse 1.4s infinite;
+    }
+
+    .status-pill.stopping {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border-color: #fde68a;
+    }
+    .status-pill.stopping .status-dot {
+      background: var(--warning);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 470px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      flex: 1;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    input:disabled, select:disabled, textarea:disabled {
+      background: #f1f5f9;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 6px;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .seg-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    .check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--surface-muted); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+
+    .btn-warning {
+      background: var(--warning-soft);
+      border-color: #fcd34d;
+      color: #b45309;
+    }
+    .btn-warning:hover:not(:disabled) { background: #fef3c7; }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) { background: #fee2e2; }
+
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .action-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .action-bar .btn-full {
+      grid-column: span 2;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-val {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .progress-wrap {
+      margin-bottom: 12px;
+    }
+
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .progress-track {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-yes {
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      transition: width 0.25s ease;
+    }
+
+    .bar-no {
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transition: width 0.25s ease;
+    }
+
+    .plan-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: #475569;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .seq-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .chip {
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .chip-yes { background: #dbeafe; color: #1d4ed8; }
+    .chip-no { background: #dcfce7; color: #15803d; }
+
+    .log-card {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .log-box {
+      background: var(--terminal-bg);
+      color: var(--terminal-text);
+      border-radius: 10px;
+      padding: 12px 14px;
+      height: 410px;
+      overflow-y: auto;
+      font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+      font-size: 12.2px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-line { margin-bottom: 2px; }
+    .log-ok { color: #4ade80; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    .log-info { color: #93c5fd; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 15px;
+      border-radius: 9px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 680px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal textarea {
+      min-height: 300px;
+      font-family: "Cascadia Code", "Consolas", monospace;
+      font-size: 12.5px;
+      resize: vertical;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-title">WenjuanXing-AUTO</div>
+        <span class="badge" id="versionBadge">V4（Windows 模块化统一版）</span>
+        <span class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span id="statusText">待命</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnFeedbackModal">简答题答案池</button>
+        <button class="btn btn-sm" id="btnRefreshPlan">刷新计划</button>
+        <button class="btn btn-sm btn-danger" id="btnShutdown" title="安全停止并关闭本地 UI 服务">退出服务</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- 左侧：配置与控制 -->
+      <div class="col">
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">问卷与运行模式</span>
+            <span class="card-sub" id="workDirText"></span>
+          </div>
+
+          <div class="field">
+            <label>问卷链接（SURVEY_URL）</label>
+            <input type="text" id="surveyUrl" placeholder="https://www.wjx.cn/vm/xxxxxxx.aspx" />
+          </div>
+
+          <div class="field">
+            <label>本次运行模式</label>
+            <div class="segmented" id="runModeGroup">
+              <button type="button" class="seg-btn active" data-mode="production">正式配额</button>
+              <button type="button" class="seg-btn" data-mode="test">测试（1+1）</button>
+              <button type="button" class="seg-btn" data-mode="custom">自定义份数</button>
+            </div>
+          </div>
+
+          <div class="row-2 hidden" id="customCountRow" style="margin-top: 8px;">
+            <div class="field">
+              <label>本次「是」份数</label>
+              <input type="number" id="customYes" min="0" value="3" />
+            </div>
+            <div class="field">
+              <label>本次「否」份数</label>
+              <input type="number" id="customNo" min="0" value="1" />
+            </div>
+          </div>
+
+          <div class="row-2" style="margin-top: 10px;">
+            <div class="field">
+              <label>配额调度策略</label>
+              <select id="quotaMode">
+                <option value="balanced">balanced（动态比例平衡）</option>
+                <option value="fixed">fixed（固定配额顺序）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>验证码人工等待（秒）</label>
+              <input type="number" id="waitCaptcha" min="0" value="180" />
+            </div>
+          </div>
+
+          <div class="check-row">
+            <label class="check-item"><input type="checkbox" id="optSlow" /> 慢速模式（20~35s 间隔）</label>
+            <label class="check-item"><input type="checkbox" id="optNoCaptcha" /> 关闭验证码检测</label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">正式配额与第 1 题匹配</span>
+            <span class="card-sub">保存后写入 config.json</span>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label>总目标「是」</label>
+              <input type="number" id="targetYes" min="0" value="230" />
+            </div>
+            <div class="field">
+              <label>总目标「否」</label>
+              <input type="number" id="targetNo" min="0" value="50" />
+            </div>
+          </div>
+
+          <div class="row-2" style="margin-top: 8px;">
+            <div class="field">
+              <label>历史已提交「是」</label>
+              <input type="number" id="alreadyYes" min="0" value="8" />
+            </div>
+            <div class="field">
+              <label>历史已提交「否」</label>
+              <input type="number" id="alreadyNo" min="0" value="3" />
+            </div>
+          </div>
+
+          <div class="row-2" style="margin-top: 8px;">
+            <div class="field">
+              <label>「是」匹配关键词</label>
+              <input type="text" id="answerTextYes" value="请继续作答" />
+            </div>
+            <div class="field">
+              <label>「否」匹配关键词</label>
+              <input type="text" id="answerTextNo" value="感谢您的参与" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Windows 浏览器与代理策略</span>
+            <span class="card-sub">msedge → chrome → chromium</span>
+          </div>
+
+          <div class="row-3">
+            <div class="field">
+              <label>浏览器通道</label>
+              <select id="browserChannel">
+                <option value="auto">auto 自动</option>
+                <option value="msedge">msedge</option>
+                <option value="chrome">chrome</option>
+                <option value="chromium">chromium</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>视口高度</label>
+              <input type="number" id="viewportHeight" min="600" value="900" />
+            </div>
+            <div class="field">
+              <label>分批休息（份数）</label>
+              <input type="number" id="batchSize" min="0" value="0" />
+            </div>
+          </div>
+
+          <div class="field" style="margin-top: 8px;">
+            <label>代理模式</label>
+            <select id="proxyMode">
+              <option value="none">直连（无代理）</option>
+              <option value="static">静态代理（固定地址）</option>
+              <option value="rotating_clash">动态轮换：Clash 随机切节点</option>
+              <option value="rotating_api">动态轮换：IP 池 API 提取</option>
+            </select>
+          </div>
+
+          <div class="field hidden" id="staticProxyWrap" style="margin-top: 8px;">
+            <label>静态代理地址</label>
+            <input type="text" id="staticProxy" placeholder="http://127.0.0.1:7897" />
+          </div>
+
+          <div id="clashProxyWrap" class="hidden" style="margin-top: 8px;">
+            <div class="row-2">
+              <div class="field">
+                <label>Clash API 地址</label>
+                <input type="text" id="clashApiUrl" value="http://127.0.0.1:9097" />
+              </div>
+              <div class="field">
+                <label>Clash 混合端口</label>
+                <input type="number" id="clashPort" value="7897" />
+              </div>
+            </div>
+            <div class="row-2" style="margin-top: 8px;">
+              <div class="field">
+                <label>策略组名称</label>
+                <input type="text" id="clashGroup" value="节点选择" />
+              </div>
+              <div class="field">
+                <label>API 密钥（无则留空）</label>
+                <input type="password" id="clashSecret" placeholder="可选" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field hidden" id="apiProxyWrap" style="margin-top: 8px;">
+            <label>IP 池提取 API 地址</label>
+            <input type="text" id="apiExtractUrl" placeholder="http://api.example.com/getip?num=5" />
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="action-bar">
+            <button class="btn" id="btnSaveConfig">保存配置</button>
+            <button class="btn btn-warning" id="btnReset">清空当前进度</button>
+            <button class="btn btn-success btn-full" id="btnStart">▶ 开始运行任务</button>
+            <button class="btn btn-danger btn-full hidden" id="btnStop">⏹ 安全停止（保存当前进度）</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右侧：配额看板与实时日志 -->
+      <div class="col">
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">配额执行看板</span>
+            <span class="card-sub" id="stateFileLabel">进度文件：运行进度.json</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">本轮完成 / 目标</div>
+              <div class="stat-val" id="statDoneTotal">0 / 0</div>
+              <div class="stat-hint" id="statPct">0%</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">「是」进度</div>
+              <div class="stat-val" id="statYes">0 / 0</div>
+              <div class="stat-hint" id="statYesLeft">剩余 0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">「否」进度</div>
+              <div class="stat-val" id="statNo">0 / 0</div>
+              <div class="stat-hint" id="statNoLeft">剩余 0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">累计尝试 / 预计剩余</div>
+              <div class="stat-val" id="statAttempts">0 次</div>
+              <div class="stat-hint" id="statEta">ETA --</div>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-head">
+              <span id="progressModeText">配额策略：--</span>
+              <span id="elapsedText">已耗时：0.0 分钟</span>
+            </div>
+            <div class="progress-track">
+              <div class="bar-yes" id="barYes" style="width: 0%;"></div>
+              <div class="bar-no" id="barNo" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="plan-meta" id="planMeta">正在加载配额计划…</div>
+          <div class="seq-chips" id="seqChips"></div>
+        </section>
+
+        <section class="card log-card">
+          <div class="card-header">
+            <span class="card-title">实时运行日志</span>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <label class="check-item" style="font-size: 12px;">
+                <input type="checkbox" id="optAutoScroll" checked /> 自动滚底
+              </label>
+              <button class="btn btn-sm" id="btnClearLog">清屏</button>
+            </div>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 简答题答案池编辑弹窗 -->
+  <div class="modal-backdrop" id="feedbackModal">
+    <div class="modal">
+      <div class="card-header" style="margin-bottom: 0;">
+        <div>
+          <div class="card-title">编辑简答题答案池</div>
+          <div class="card-sub" id="feedbackPathText">一行一条，空行与 # 开头行会被忽略</div>
+        </div>
+        <button class="btn btn-sm" id="btnCloseFeedback">关闭</button>
+      </div>
+      <textarea id="feedbackTextarea" placeholder="每行输入一条简答题备选回答..."></textarea>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="card-sub" id="feedbackCountText">有效条数：0</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn" id="btnCancelFeedback">取消</button>
+          <button class="btn btn-primary" id="btnSaveFeedback">保存答案池</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let currentRunMode = 'production';
+    let lastSeq = 0;
+    let isRunning = false;
+    let configDirty = false;
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function updateProxyFields() {
+      const mode = $('proxyMode').value;
+      $('staticProxyWrap').classList.toggle('hidden', mode !== 'static');
+      $('clashProxyWrap').classList.toggle('hidden', mode !== 'rotating_clash');
+      $('apiProxyWrap').classList.toggle('hidden', mode !== 'rotating_api');
+    }
+
+    function updateRunModeFields() {
+      $('customCountRow').classList.toggle('hidden', currentRunMode !== 'custom');
+      document.querySelectorAll('#runModeGroup .seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === currentRunMode);
+      });
+    }
+
+    function collectOptions() {
+      const pMode = $('proxyMode').value;
+      let proxy_mode = 'none';
+      if (pMode === 'static') proxy_mode = 'static';
+      else if (pMode === 'rotating_clash' || pMode === 'rotating_api') proxy_mode = 'rotating';
+
+      return {
+        run_mode: currentRunMode,
+        custom_yes: Number($('customYes').value || 0),
+        custom_no: Number($('customNo').value || 0),
+        quota_mode: $('quotaMode').value,
+        slow: $('optSlow').checked,
+        no_captcha: $('optNoCaptcha').checked,
+        wait_captcha: Number($('waitCaptcha').value || 0),
+        browser: $('browserChannel').value,
+        height: Number($('viewportHeight').value || 900),
+        batch: Number($('batchSize').value || 0),
+        proxy_mode,
+        static_proxy: $('staticProxy').value.trim(),
+      };
+    }
+
+    function collectConfigPatch() {
+      const pMode = $('proxyMode').value;
+      const rotatingEnabled = pMode === 'rotating_clash' || pMode === 'rotating_api';
+      const rotatingProvider = pMode === 'rotating_api' ? 'api' : 'clash';
+
+      return {
+        SURVEY_URL: $('surveyUrl').value.trim(),
+        quota_mode: $('quotaMode').value,
+        quota: {
+          target_yes: Math.max(0, Number($('targetYes').value || 0)),
+          target_no: Math.max(0, Number($('targetNo').value || 0)),
+          already_submitted: {
+            yes: Math.max(0, Number($('alreadyYes').value || 0)),
+            no: Math.max(0, Number($('alreadyNo').value || 0)),
+          },
+          answer_text: {
+            yes: $('answerTextYes').value.trim() || '请继续作答',
+            no: $('answerTextNo').value.trim() || '感谢您的参与',
+          },
+        },
+        browser: {
+          channel: $('browserChannel').value,
+          viewport_height: Math.max(600, Number($('viewportHeight').value || 900)),
+        },
+        retry_and_captcha: {
+          captcha_detect: !$('optNoCaptcha').checked,
+          captcha_manual_wait: Math.max(0, Number($('waitCaptcha').value || 0)),
+        },
+        proxy: {
+          static_proxy: pMode === 'static' ? $('staticProxy').value.trim() : '',
+          rotating: {
+            enabled: rotatingEnabled,
+            provider: rotatingProvider,
+            clash_api_url: $('clashApiUrl').value.trim() || 'http://127.0.0.1:9097',
+            clash_proxy_port: Number($('clashPort').value || 7897),
+            proxy_group_name: $('clashGroup').value.trim() || '节点选择',
+            clash_secret: $('clashSecret').value,
+            api_extract_url: $('apiExtractUrl').value.trim(),
+          },
+        },
+      };
+    }
+
+    function applyConfigToForm(cfg) {
+      if (configDirty) return;
+      $('surveyUrl').value = cfg.SURVEY_URL || '';
+      const q = cfg.quota || {};
+      $('quotaMode').value = cfg.quota_mode || 'balanced';
+      $('targetYes').value = q.target_yes ?? 230;
+      $('targetNo').value = q.target_no ?? 50;
+      $('alreadyYes').value = (q.already_submitted || {}).yes ?? 0;
+      $('alreadyNo').value = (q.already_submitted || {}).no ?? 0;
+      $('answerTextYes').value = (q.answer_text || {}).yes || '请继续作答';
+      $('answerTextNo').value = (q.answer_text || {}).no || '感谢您的参与';
+
+      const b = cfg.browser || {};
+      $('browserChannel').value = b.channel || 'auto';
+      $('viewportHeight').value = b.viewport_height ?? 900;
+
+      const rc = cfg.retry_and_captcha || {};
+      $('waitCaptcha').value = rc.captcha_manual_wait ?? 180;
+      $('optNoCaptcha').checked = rc.captcha_detect === false;
+
+      const p = cfg.proxy || {};
+      const rot = p.rotating || {};
+      $('staticProxy').value = p.static_proxy || '';
+      $('clashApiUrl').value = rot.clash_api_url || 'http://127.0.0.1:9097';
+      $('clashPort').value = rot.clash_proxy_port ?? 7897;
+      $('clashGroup').value = rot.proxy_group_name || '节点选择';
+      $('clashSecret').value = rot.clash_secret || '';
+      $('apiExtractUrl').value = rot.api_extract_url || '';
+
+      if (rot.enabled) {
+        $('proxyMode').value = rot.provider === 'api' ? 'rotating_api' : 'rotating_clash';
+      } else if ((p.static_proxy || '').trim()) {
+        $('proxyMode').value = 'static';
+      } else {
+        $('proxyMode').value = 'none';
+      }
+      updateProxyFields();
+    }
+
+    function renderPlanAndProgress(plan, progress, status) {
+      const live = status === 'running' || status === 'stopping';
+      const quota = (live && progress.quota) ? progress.quota : plan.quota;
+      const done = (live && progress.done) ? progress.done : plan.saved_done;
+      const totalTarget = (quota.yes || 0) + (quota.no || 0);
+      const totalDone = (done.yes || 0) + (done.no || 0);
+      const pct = totalTarget > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0;
+
+      $('statDoneTotal').textContent = `${totalDone} / ${totalTarget}`;
+      $('statPct').textContent = `完成率 ${pct}%`;
+      $('statYes').textContent = `${done.yes || 0} / ${quota.yes || 0}`;
+      $('statYesLeft').textContent = `剩余 ${Math.max(0, (quota.yes || 0) - (done.yes || 0))}`;
+      $('statNo').textContent = `${done.no || 0} / ${quota.no || 0}`;
+      $('statNoLeft').textContent = `剩余 ${Math.max(0, (quota.no || 0) - (done.no || 0))}`;
+
+      const attempts = live ? (progress.attempts || 0) : (plan.saved_attempts || 0);
+      $('statAttempts').textContent = `${attempts} 次`;
+      if (live && progress.eta_seconds > 0) {
+        $('statEta').textContent = `ETA ${(progress.eta_seconds / 60).toFixed(1)} 分钟`;
+      } else {
+        $('statEta').textContent = 'ETA --';
+      }
+
+      const yesPct = totalTarget > 0 ? ((done.yes || 0) / totalTarget) * 100 : 0;
+      const noPct = totalTarget > 0 ? ((done.no || 0) / totalTarget) * 100 : 0;
+      $('barYes').style.width = `${yesPct}%`;
+      $('barNo').style.width = `${noPct}%`;
+
+      $('progressModeText').textContent = `模式：${plan.run_mode} ｜ ${plan.strategy_desc}`;
+      const elapsedMin = live ? ((progress.elapsed_seconds || 0) / 60).toFixed(1) : '0.0';
+      $('elapsedText').textContent = `已耗时：${elapsedMin} 分钟`;
+      $('stateFileLabel').textContent = `进度文件：${plan.state_file}`;
+
+      const gap = plan.gap || [8, 15];
+      $('planMeta').textContent =
+        `视口：${plan.viewport} ｜ 浏览器：${plan.browser_choice} ｜ 间隔：${gap[0]}~${gap[1]}s ｜ ${plan.proxy_desc}`;
+
+      const chips = $('seqChips');
+      const seq = plan.preview_sequence || [];
+      if (seq.length) {
+        chips.innerHTML = '<span class="card-sub" style="margin-right:4px;">投放预览：</span>' +
+          seq.map(item => `<span class="chip ${item === 'yes' ? 'chip-yes' : 'chip-no'}">${item}</span>`).join('');
+      } else {
+        chips.innerHTML = '<span class="card-sub">当前配额已满或目标为 0</span>';
+      }
+    }
+
+    function appendLogs(items) {
+      if (!items || !items.length) return;
+      const box = $('logBox');
+      const frag = document.createDocumentFragment();
+      for (const item of items) {
+        lastSeq = Math.max(lastSeq, item.seq);
+        const div = document.createElement('div');
+        div.className = 'log-line';
+        const t = item.text || '';
+        if (t.includes('✅') || t.includes('🎉') || t.includes('✓')) div.classList.add('log-ok');
+        else if (t.includes('❌') || t.includes('⛔')) div.classList.add('log-err');
+        else if (t.includes('⚠️') || t.includes('🖐') || t.includes('🛑') || t.includes('⏹')) div.classList.add('log-warn');
+        else if (t.includes('📊') || t.includes('🌐') || t.includes('💾')) div.classList.add('log-info');
+        div.textContent = t;
+        frag.appendChild(div);
+      }
+      box.appendChild(frag);
+      while (box.childElementCount > 600) {
+        box.removeChild(box.firstElementChild);
+      }
+      if ($('optAutoScroll').checked) {
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    function setRunningUi(status) {
+      isRunning = status === 'running' || status === 'stopping';
+      const pill = $('statusPill');
+      pill.classList.remove('running', 'stopping');
+      if (status === 'running') {
+        pill.classList.add('running');
+        $('statusText').textContent = '运行中';
+      } else if (status === 'stopping') {
+        pill.classList.add('stopping');
+        $('statusText').textContent = '正在安全停止…';
+      } else {
+        $('statusText').textContent = '待命';
+      }
+
+      $('btnStart').classList.toggle('hidden', isRunning);
+      $('btnStop').classList.toggle('hidden', !isRunning);
+      $('btnStop').disabled = status === 'stopping';
+      $('btnSaveConfig').disabled = isRunning;
+      $('btnReset').disabled = isRunning;
+
+      const formControls = document.querySelectorAll(
+        '#surveyUrl, #customYes, #customNo, #quotaMode, #waitCaptcha, #optSlow, #optNoCaptcha, ' +
+        '#targetYes, #targetNo, #alreadyYes, #alreadyNo, #answerTextYes, #answerTextNo, ' +
+        '#browserChannel, #viewportHeight, #batchSize, #proxyMode, #staticProxy, ' +
+        '#clashApiUrl, #clashPort, #clashGroup, #clashSecret, #apiExtractUrl, #runModeGroup .seg-btn'
+      );
+      formControls.forEach(el => { el.disabled = isRunning; });
+    }
+
+    async function apiRequest(url, method = 'GET', body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `请求失败 (${res.status})`);
+      }
+      return data;
+    }
+
+    async function refreshPlanPreview() {
+      try {
+        const res = await apiRequest('/api/plan', 'POST', {
+          options: collectOptions(),
+          config: collectConfigPatch(),
+        });
+        renderPlanAndProgress(res.plan, {}, 'idle');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function pollState(initial = false) {
+      try {
+        const optsParam = encodeURIComponent(JSON.stringify(collectOptions()));
+        const data = await apiRequest(`/api/state?since=${lastSeq}&options=${optsParam}`);
+        if (initial) {
+          $('versionBadge').textContent = data.app_version || 'V4';
+          $('workDirText').textContent = data.project_root || '';
+          applyConfigToForm(data.config || {});
+        }
+        setRunningUi(data.status);
+        appendLogs(data.logs);
+        renderPlanAndProgress(data.plan, data.progress || {}, data.status);
+      } catch (_) {
+        // 忽略短暂轮询抖动
+      }
+    }
+
+    // 绑定事件
+    document.querySelectorAll('#runModeGroup .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentRunMode = btn.dataset.mode;
+        updateRunModeFields();
+        refreshPlanPreview();
+      });
+    });
+
+    $('proxyMode').addEventListener('change', () => {
+      configDirty = true;
+      updateProxyFields();
+      refreshPlanPreview();
+    });
+
+    document.querySelectorAll('input, select').forEach(el => {
+      if (el.id === 'optAutoScroll' || el.id === 'feedbackTextarea') return;
+      el.addEventListener('change', () => {
+        configDirty = true;
+        if (!isRunning) refreshPlanPreview();
+      });
+    });
+
+    $('btnRefreshPlan').addEventListener('click', refreshPlanPreview);
+
+    $('btnSaveConfig').addEventListener('click', async () => {
+      try {
+        const res = await apiRequest('/api/config', 'POST', {
+          config: collectConfigPatch(),
+          options: collectOptions(),
+        });
+        configDirty = false;
+        applyConfigToForm(res.config);
+        renderPlanAndProgress(res.plan, {}, 'idle');
+        showToast('配置已保存到 config.json');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('btnStart').addEventListener('click', async () => {
+      try {
+        await apiRequest('/api/start', 'POST', {
+          options: collectOptions(),
+          config: collectConfigPatch(),
+        });
+        configDirty = false;
+        setRunningUi('running');
+        showToast('任务已启动');
+        pollState();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('btnStop').addEventListener('click', async () => {
+      try {
+        await apiRequest('/api/stop', 'POST', {});
+        setRunningUi('stopping');
+        showToast('正在安全停止，请稍候…');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('btnReset').addEventListener('click', async () => {
+      if (!confirm('确定清空当前模式的运行进度文件吗？')) return;
+      try {
+        const res = await apiRequest('/api/reset', 'POST', { options: collectOptions() });
+        showToast(`已重置：${res.state_file}`);
+        pollState();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('btnClearLog').addEventListener('click', () => {
+      $('logBox').innerHTML = '';
+    });
+
+    $('btnShutdown').addEventListener('click', async () => {
+      if (isRunning && !confirm('任务正在运行，确定安全停止并退出吗？')) return;
+      try {
+        await apiRequest('/api/shutdown', 'POST', {});
+        showToast('服务正在关闭…');
+        setTimeout(() => window.close(), 300);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    // 简答题答案池弹窗
+    function updateFeedbackCount() {
+      const lines = $('feedbackTextarea').value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(s => s && !s.startsWith('#'));
+      $('feedbackCountText').textContent = `有效条数：${lines.length}`;
+    }
+
+    $('btnFeedbackModal').addEventListener('click', async () => {
+      try {
+        const data = await apiRequest('/api/feedback');
+        $('feedbackPathText').textContent = data.path || 'assets/简答题答案池.txt';
+        $('feedbackTextarea').value = data.content || '';
+        updateFeedbackCount();
+        $('feedbackModal').classList.add('open');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('feedbackTextarea').addEventListener('input', updateFeedbackCount);
+    $('btnCloseFeedback').addEventListener('click', () => $('feedbackModal').classList.remove('open'));
+    $('btnCancelFeedback').addEventListener('click', () => $('feedbackModal').classList.remove('open'));
+
+    $('btnSaveFeedback').addEventListener('click', async () => {
+      try {
+        const res = await apiRequest('/api/feedback', 'POST', { content: $('feedbackTextarea').value });
+        $('feedbackModal').classList.remove('open');
+        showToast(`答案池已保存（${res.count} 条）`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    updateRunModeFields();
+    updateProxyFields();
+    pollState(true);
+    setInterval(() => pollState(false), 1000);
+  </script>
+</body>
+</html>

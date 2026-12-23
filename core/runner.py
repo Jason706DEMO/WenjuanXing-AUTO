@@ -5,15 +5,16 @@ from __future__ import annotations
 import asyncio
 import random
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from .browser import BrowserManager
 from .quota import QuotaPlan, QuotaStrategy
-from .state import FeedbackPool, Logger, ProgressStore, resolve_path
+from .state import FeedbackPool, Logger, ProgressStore, get_resource_path
 
 Q1_CHECKED_JS = """() => {
   const r = document.querySelector('#div1 input[type=radio]:checked');
@@ -157,9 +158,13 @@ class SurveyRunner:
         wait_captcha_override: int | None = None,
         no_captcha: bool = False,
         app_version: str = "V4（Windows 模块化统一版）",
+        stop_event: threading.Event | None = None,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
     ):
         self.config = config
         self.app_version = app_version
+        self.stop_event = stop_event
+        self.on_progress = on_progress
         self.quota_plan = quota_plan
         self.quota_strategy = QuotaStrategy(
             plan=quota_plan.quota,
@@ -222,11 +227,35 @@ class SurveyRunner:
         self.reset_progress: bool = bool(reset_progress)
 
         paths_cfg = config.get("paths", {})
-        self.filler_js_path = resolve_path(project_root, paths_cfg.get("filler_js", "assets/filler.js"))
+        self.filler_js_path = get_resource_path(project_root, paths_cfg.get("filler_js", "assets/filler.js"))
         self.filler_js: str = self._load_filler_js()
 
         # 单份作答过程中的验证码触发次数（取代原版 _captcha_hits 全局变量）
         self._captcha_hits: int = 0
+
+    def _is_stopped(self) -> bool:
+        return bool(self.stop_event is not None and self.stop_event.is_set())
+
+    async def _sleep_interruptible(self, seconds: float) -> bool:
+        """可被 stop_event 中断的等待，返回 True 表示正常等完，False 表示收到停止信号。"""
+        remaining = max(0.0, float(seconds))
+        loop = asyncio.get_running_loop()
+        end = loop.time() + remaining
+        while True:
+            if self._is_stopped():
+                return False
+            left = end - loop.time()
+            if left <= 0:
+                return True
+            await asyncio.sleep(min(0.25, left))
+
+    def _emit_progress(self, payload: dict[str, Any]) -> None:
+        if self.on_progress is None:
+            return
+        try:
+            self.on_progress(payload)
+        except Exception:
+            pass
 
     def _load_filler_js(self) -> str:
         if not self.filler_js_path.is_file():
@@ -395,12 +424,12 @@ class SurveyRunner:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + 15
         while loop.time() < deadline:
-            await asyncio.sleep(0.5)
+            if not await self._sleep_interruptible(0.5):
+                return False
             if not await self.detect_security_retry(page):
                 delay = random.uniform(*self.security_retry_delay)
                 self.logger.log(f"{tag} ⏳ 提示已关闭，等待 {delay:.1f} 秒后重新提交")
-                await asyncio.sleep(delay)
-                return True
+                return await self._sleep_interruptible(delay)
         self.logger.log(f"{tag} ⚠️ 安全校验提示仍未关闭，本份作废")
         return False
 
@@ -452,7 +481,8 @@ class SurveyRunner:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait
         while loop.time() < deadline:
-            await asyncio.sleep(1.2)
+            if not await self._sleep_interruptible(1.0):
+                return False
             if not await self.detect_captcha(page):
                 self.logger.log(f"{tag} ✓ 验证窗口已消失，继续提交")
                 return True
@@ -752,11 +782,42 @@ class SurveyRunner:
         submissions_this_run = 0
         attempts_this_run = 0
         captcha_streak = 0
+        stopped_by_user = False
+
+        def push_snapshot(status: str, current_answer: str = "", last_answer_id: str = "") -> None:
+            used = time.time() - t_start
+            avg = used / max(1, submissions_this_run)
+            eta = avg * sum(remaining.values()) if submissions_this_run > 0 else 0.0
+            self._emit_progress(
+                {
+                    "status": status,
+                    "run_mode": qp.run_mode,
+                    "quota_mode": qp.quota_mode,
+                    "quota": dict(qp.quota),
+                    "total": dict(qp.total),
+                    "done": dict(done),
+                    "remaining": dict(remaining),
+                    "attempts": state["attempts"],
+                    "submissions_this_run": submissions_this_run,
+                    "elapsed_seconds": used,
+                    "eta_seconds": eta,
+                    "captcha_streak": captcha_streak,
+                    "current_answer": current_answer,
+                    "last_answer_id": last_answer_id,
+                    "state_file": qp.state_path.name,
+                }
+            )
+
+        push_snapshot("running")
 
         async with async_playwright() as playwright:
             browser = await self.browser_manager.launch(playwright)
             try:
                 while sum(remaining.values()) > 0:
+                    if self._is_stopped():
+                        stopped_by_user = True
+                        self.logger.log("⏹ 收到安全停止信号，正在保存进度并结束…")
+                        break
                     if attempts_this_run >= attempt_cap:
                         self.logger.log(f"❌ 本次尝试次数达到上限 {attempt_cap}，停止。剩余配额：{remaining}")
                         break
@@ -767,6 +828,9 @@ class SurveyRunner:
 
                     ok, rid = False, ""
                     for retry_idx in range(1, self.max_retry_per_survey + 1):
+                        if self._is_stopped():
+                            stopped_by_user = True
+                            break
                         attempts_this_run += 1
                         state["attempts"] += 1
                         finished = sum(done.values())
@@ -774,8 +838,12 @@ class SurveyRunner:
                             f"[{finished}/{sum(qp.quota.values())}｜第 {state['attempts']} 次尝试"
                             f"｜重试 {retry_idx}/{self.max_retry_per_survey}｜目标={answer}]"
                         )
+                        push_snapshot("running", current_answer=answer)
                         ok, rid = await self.submit_one(browser, answer, tag)
                         if ok:
+                            break
+                        if self._is_stopped():
+                            stopped_by_user = True
                             break
                         if retry_idx < self.max_retry_per_survey:
                             self.logger.log(f"   ↻ 本份未成功，不占配额，重试同一种选择「{answer}」")
@@ -785,7 +853,13 @@ class SurveyRunner:
                                 else random.uniform(5.0, 8.0)
                             )
                             self.logger.log(f"   ↳ 重试前等待 {retry_wait:.1f} 秒")
-                            await asyncio.sleep(retry_wait)
+                            if not await self._sleep_interruptible(retry_wait):
+                                stopped_by_user = True
+                                break
+
+                    if stopped_by_user:
+                        self.logger.log("⏹ 收到安全停止信号，正在保存进度并结束…")
+                        break
 
                     if not ok:
                         self.logger.log(
@@ -821,6 +895,7 @@ class SurveyRunner:
                         f"📊 进度：是 {done['yes']}/{qp.quota['yes']}｜否 {done['no']}/{qp.quota['no']}"
                         f"｜已耗时 {used / 60:.1f} 分钟｜预计剩余 {eta / 60:.1f} 分钟"
                     )
+                    push_snapshot("running", current_answer=answer, last_answer_id=rid)
 
                     if self._captcha_hits:
                         captcha_streak += 1
@@ -832,7 +907,10 @@ class SurveyRunner:
                                 f"   冷却 {self.cooldown_seconds} 秒；期间不要重复启动脚本，"
                                 "后续可改用 --slow 慢速模式或 --rotating-proxy。"
                             )
-                            await asyncio.sleep(self.cooldown_seconds)
+                            if not await self._sleep_interruptible(self.cooldown_seconds):
+                                stopped_by_user = True
+                                self.logger.log("⏹ 冷却期间收到安全停止信号，已保存进度并结束。")
+                                break
                             captcha_streak = 0
                     else:
                         captcha_streak = 0
@@ -842,13 +920,19 @@ class SurveyRunner:
                             self.logger.log(
                                 f"☕ 已跑 {submissions_this_run} 份，按 --batch 休息 {self.rest_seconds} 秒降频…"
                             )
-                            await asyncio.sleep(self.rest_seconds)
+                            if not await self._sleep_interruptible(self.rest_seconds):
+                                stopped_by_user = True
+                                self.logger.log("⏹ 批次休息期间收到安全停止信号，已保存进度并结束。")
+                                break
                         else:
                             wait = random.uniform(*qp.gap)
                             if captcha_streak:
                                 wait = max(wait, self.backoff_min_gap * (2 ** (captcha_streak - 1)))
                             wait = min(wait, 60.0)
-                            await asyncio.sleep(wait)
+                            if not await self._sleep_interruptible(wait):
+                                stopped_by_user = True
+                                self.logger.log("⏹ 等待间隔期间收到安全停止信号，已保存进度并结束。")
+                                break
             finally:
                 try:
                     await browser.close()
@@ -856,6 +940,8 @@ class SurveyRunner:
                     pass
 
         self.progress_store.save(state)
+        final_status = "stopped" if stopped_by_user else ("completed" if done == qp.quota else "finished")
+        push_snapshot(final_status)
         done_sum = sum(done.values())
         self.logger.log("=" * 60)
         self.logger.log(

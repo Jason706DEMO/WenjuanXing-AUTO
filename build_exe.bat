@@ -51,7 +51,7 @@ if errorlevel 1 (
 
 rem Step 3: Build standalone onefile console EXE with PyInstaller
 echo [3/4] Building WenjuanXing-AUTO.exe with PyInstaller ...
-"%VENV_PYINSTALLER%" --noconfirm --clean --onefile --console --name WenjuanXing-AUTO --collect-all playwright "%ROOT_DIR%main.py"
+"%VENV_PYINSTALLER%" --noconfirm --clean --onefile --console --name WenjuanXing-AUTO --collect-all playwright --collect-all webview --add-data "%ROOT_DIR%assets;assets" "%ROOT_DIR%main.py"
 if errorlevel 1 (
     echo [ERROR] PyInstaller build failed.
     goto :fail
@@ -93,7 +93,7 @@ echo ============================================================
 echo [DONE] Build succeeded! Distributable folder: %RELEASE_DIR%
 echo   - WenjuanXing-AUTO.exe
 echo   - config.json / config.example.json
-echo   - assets\filler.js and assets\简答题答案池.txt
+echo   - assets\ui.html, assets\filler.js and assets\简答题答案池.txt
 echo ============================================================
 if /i not "%~1"=="--no-pause" pause
 exit /b 0

@@ -27,8 +27,10 @@ WenjuanXing-AUTO/
 │   ├── browser.py                   # Windows 浏览器探测回退、反检测注入、代理与轮换管理器
 │   ├── quota.py                     # 配额策略（balanced 动态比例平衡 / fixed 固定配额）
 │   ├── state.py                     # 打包路径适配、Windows msvcrt 锁、JSON 进度、日志与答案池
-│   └── runner.py                    # SurveyRunner 主执行器（无全局变量）
-├── assets/                          # 前端填表脚本与外部文案池
+│   ├── runner.py                    # SurveyRunner 主执行器（无全局变量、支持安全停止）
+│   └── web_ui.py                    # 本地 Web UI 控制面板服务与桌面窗口启动器
+├── assets/                          # 前端页面、填表脚本与外部文案池
+│   ├── ui.html                      # V4 图形化 Web UI 控制台界面
 │   ├── filler.js                    # 独立抽离的整页拟人填表 JS 脚本
 │   └── 简答题答案池.txt               # 外部简答题答案池（每行一条）
 ├── legacy/                          # 历史单文件版本与旧启动器归档（不再维护）
@@ -51,7 +53,7 @@ WenjuanXing-AUTO/
 
 | 版本 | 入口路径 | 适用系统 | 浏览器 | 说明 |
 | --- | --- | --- | --- | --- |
-| **V4（Windows 模块化统一版）** | [`main.py`](./main.py) + [`core/`](./core/) | Windows | 自动探测 `msedge -> chrome -> chromium` | 唯一当前维护版本：整合 `balanced` / `fixed` 双配额策略、断点续传、外置 `filler.js`、无重复答案池、验证与风控冷却、静态/动态代理轮换及 `msvcrt` 单实例锁 |
+| **V4（Windows 模块化统一版）** | [`main.py`](./main.py) + [`core/`](./core/) | Windows | 自动探测 `msedge -> chrome -> chromium` | 唯一当前维护版本：内置图形化 **Web UI 控制台**、整合 `balanced` / `fixed` 双配额策略、断点续传、外置 `filler.js`、无重复答案池、验证与风控冷却、静态/动态代理轮换及 `msvcrt` 单实例锁 |
 
 ### 历史归档版本（`legacy/`）
 
@@ -123,14 +125,15 @@ py main.py --slow --rotating-proxy
 
 > 分发给其他 Windows 电脑时，将整个 `release/` 文件夹一并打包即可；目标电脑只需已安装 Microsoft Edge 或 Chrome，无需安装 Python。进度文件（`运行进度*.json`）与日志（`运行日志.txt`）会自动保存在 `.exe` 同级目录。
 
-### 2. 双击启动与命令行使用
+### 2. 双击启动（Web UI）与命令行使用
 
-- **直接双击 `WenjuanXing-AUTO.exe`（或无参数运行 `py main.py`）**：会弹出交互式数字菜单，输入数字回车即可执行，程序结束或报错前会自动停顿（`按回车键关闭窗口...`）防止黑框闪退：
-  - `1`：预览配额计划（等同 `--plan`）
-  - `2`：测试模式（等同 `--test`）
-  - `3`：正式开跑（默认速度）
-  - `4`：慢速开跑（等同 `--slow`，推荐单 IP 防风控）
-  - `5`：清空当前进度（等同 `--reset`）
+- **直接双击 `WenjuanXing-AUTO.exe`（或运行 `py main.py --ui`）**：会直接打开 **V4 图形化控制面板（Web UI）**，支持在界面中：
+  - 编辑并保存 `config.json`（问卷链接、目标配额、历史基数、浏览器与视口、静态/Clash/IP 池代理）；
+  - 一键切换 `正式配额` / `测试（1+1）` / `自定义份数`、`balanced` / `fixed` 配额策略与慢速模式；
+  - 实时查看投放顺序预览、进度条、ETA 与彩色运行日志，并支持 **安全停止（保存当前进度）**；
+  - 弹窗在线编辑 `assets/简答题答案池.txt`。
+- **命令行数字菜单**：若更喜欢终端菜单，可运行 `.\release\WenjuanXing-AUTO.exe --menu` 或 `py main.py --menu`。
+- **纯浏览器打开 UI**：如不希望弹出独立桌面窗口，可加 `--browser-ui` 参数用系统浏览器打开控制台。
 - **带命令行参数运行**：所有原 CLI 参数完全保留，例如：
 
 ```powershell
