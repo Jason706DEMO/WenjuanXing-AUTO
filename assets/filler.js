@@ -41,23 +41,41 @@ async ({ feedback, timing }) => {
     // 第 1 题由配额逻辑处理
     if (b.getAttribute('topic') === '1') continue;
 
-    // 1. 量表评分题（兼容矩阵量表 a.rate-offlarge 与单行/NPS 量表 a.rate-off）
+    // 1. 量表评分题（兼容多行矩阵量表 tr[tp="d"] + a.rate-offlarge 与单行/NPS 量表 a.rate-off）
     const rates = [...b.querySelectorAll('a.rate-offlarge, a.rate-off, a.rate-onlarge, a.rate-on')]
       .filter(n => n.offsetParent !== null);
     if (rates.length) {
-      if (!rates.some(n => /rate-on/.test(n.className || ''))) {
-        await readQuestion(b);
-        const clickable = rates.filter(n => !/rate-on/.test(n.className || ''));
-        const pool = clickable.length ? clickable : rates;
+      const rateRows = new Map();
+      for (const node of rates) {
+        const row = node.closest('tr[tp="d"], tr, ul[tp="d"]') || b;
+        if (!rateRows.has(row)) rateRows.set(row, []);
+        rateRows.get(row).push(node);
+      }
+      let didRead = false;
+      let rowAnswered = false;
+      for (const [row, rowRates] of rateRows.entries()) {
+        if (rowRates.some(n => /rate-on/.test(n.className || ''))) continue;
+        if (!didRead) {
+          await readQuestion(b);
+          didRead = true;
+        } else {
+          try {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } catch (_) {}
+          await pause(Math.min(timing.read_min, 250), Math.min(timing.read_max, 650));
+        }
+        const clickable = rowRates.filter(n => !/rate-on/.test(n.className || ''));
+        const pool = clickable.length ? clickable : rowRates;
         pool[Math.floor(Math.random() * pool.length)].click();
         stat.rates++;
-        stat.answered++;
+        rowAnswered = true;
         await afterClick();
       }
+      if (rowAnswered) stat.answered++;
       continue;
     }
 
-    // 2. 多选题（跳过带输入框的“其他”项）
+    // 2. 多选题（跳过带输入框的“其他”项，并避免将互斥项与普通项同时选中）
     const boxes = [...b.querySelectorAll('.ui-checkbox')].filter(n => n.offsetParent !== null);
     if (boxes.length) {
       const usable = boxes.filter(x => {
@@ -70,11 +88,16 @@ async ({ feedback, timing }) => {
         return i && i.checked;
       })) {
         await readQuestion(b);
+        const isExclusive = x => /请勿选择其他|互斥|以上都没有|以上均无|暂无需要改进|无需改进/.test(
+          (x.innerText || x.textContent || '')
+        );
         const pool = usable.length ? usable : boxes;
-        const n = Math.min(pool.length, 1 + Math.floor(Math.random() * 3));
-        const idx = shuffle([...pool.keys()]).slice(0, n);
+        const normalPool = pool.filter(x => !isExclusive(x));
+        const activePool = normalPool.length ? normalPool : pool;
+        const n = Math.min(activePool.length, 1 + Math.floor(Math.random() * 3));
+        const idx = shuffle([...activePool.keys()]).slice(0, n);
         for (const i of idx) {
-          const a = pool[i].querySelector('a.jqcheck');
+          const a = activePool[i].querySelector('a.jqcheck');
           if (a) {
             a.click();
             stat.checks++;
@@ -160,11 +183,23 @@ async ({ feedback, timing }) => {
       continue;
     }
 
-    // 6. 普通单选题
+    // 6. 普通单选题（优先跳过带输入框的“其他”项）
+    const radioWraps = [...b.querySelectorAll('.ui-radio')].filter(n => n.offsetParent !== null);
     const rs = [...b.querySelectorAll('a.jqradio')].filter(n => n.offsetParent !== null);
     if (rs.length && !b.querySelector('input[type=radio]:checked')) {
+      let pool = rs;
+      if (radioWraps.length) {
+        const usableRadios = radioWraps
+          .filter(x => {
+            const inp = x.querySelector('input[type=radio]');
+            return inp && !inp.getAttribute('rel') && !x.querySelector('input.OtherText');
+          })
+          .map(x => x.querySelector('a.jqradio'))
+          .filter(n => n && n.offsetParent !== null);
+        if (usableRadios.length) pool = usableRadios;
+      }
       await readQuestion(b);
-      rs[Math.floor(Math.random() * rs.length)].click();
+      pool[Math.floor(Math.random() * pool.length)].click();
       stat.radios++;
       stat.answered++;
       await afterClick();

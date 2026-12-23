@@ -45,6 +45,21 @@ BAD_TOPICS_JS = """() => {
       if (!allRowsOk) bad.push(b.getAttribute('topic'));
       continue;
     }
+    const rateNodes = [...b.querySelectorAll('a.rate-offlarge, a.rate-off, a.rate-onlarge, a.rate-on')]
+      .filter(n => n.offsetParent !== null);
+    if (rateNodes.length) {
+      const rateRows = new Map();
+      for (const node of rateNodes) {
+        const row = node.closest('tr[tp="d"], tr, ul[tp="d"]') || b;
+        if (!rateRows.has(row)) rateRows.set(row, []);
+        rateRows.get(row).push(node);
+      }
+      const allRowsOk = [...rateRows.values()].every(
+        rowRates => rowRates.some(n => /rate-on/.test(n.className || ''))
+      );
+      if (!allRowsOk) bad.push(b.getAttribute('topic'));
+      continue;
+    }
     const selects = [...b.querySelectorAll('select')].filter(n => n.offsetParent !== null);
     const texts = [...b.querySelectorAll('textarea, input[type=text]')]
       .filter(n => n.offsetParent !== null && !n.classList.contains('OtherText'));
