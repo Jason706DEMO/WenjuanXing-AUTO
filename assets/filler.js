@@ -41,12 +41,15 @@ async ({ feedback, timing }) => {
     // 第 1 题由配额逻辑处理
     if (b.getAttribute('topic') === '1') continue;
 
-    // 1. 量表评分题
-    const rates = [...b.querySelectorAll('a.rate-offlarge')].filter(n => n.offsetParent !== null);
+    // 1. 量表评分题（兼容矩阵量表 a.rate-offlarge 与单行/NPS 量表 a.rate-off）
+    const rates = [...b.querySelectorAll('a.rate-offlarge, a.rate-off, a.rate-onlarge, a.rate-on')]
+      .filter(n => n.offsetParent !== null);
     if (rates.length) {
       if (!rates.some(n => /rate-on/.test(n.className || ''))) {
         await readQuestion(b);
-        rates[Math.floor(Math.random() * rates.length)].click();
+        const clickable = rates.filter(n => !/rate-on/.test(n.className || ''));
+        const pool = clickable.length ? clickable : rates;
+        pool[Math.floor(Math.random() * pool.length)].click();
         stat.rates++;
         stat.answered++;
         await afterClick();
